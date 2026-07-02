@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"gitgub.com/rikiisworking/url-shortener/internal/config"
@@ -19,12 +20,20 @@ func TestRateLimitMiddleware(t *testing.T) {
 	
 	redisRepo := storage.NewRedisRepo(cfg)
 	
+	// Check if Redis is available
+	ctx := context.Background()
+	if err := redisRepo.Client.Ping(ctx).Err(); err != nil {
+		t.Skip("Skipping test: Redis is not available")
+	}
+	
 	// Clean up test key before and after
 	testIP := "127.0.0.1"
 	testKey := "ratelimit:" + testIP
-	ctx := context.Background()
 	redisRepo.Client.Del(ctx, testKey)
 	defer redisRepo.Client.Del(ctx, testKey)
+	
+	// Wait a bit to ensure clean state
+	time.Sleep(100 * time.Millisecond)
 	
 	// Create handler with mock service (nil is ok for this test)
 	handler := NewURLHandler(nil, redisRepo, cfg.RateLimitRPM)
