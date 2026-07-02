@@ -31,3 +31,25 @@ func (r *RedisRepo) Get(shortCode string) (string, error) {
 func (r *RedisRepo) IncrementClick(shortCode string) error {
 	return r.Client.Incr(context.Background(), shortCode+":clicks").Err()
 }
+
+// CheckRateLimit checks if the IP has exceeded the rate limit
+// Returns the current count and whether the limit is exceeded
+func (r *RedisRepo) CheckRateLimit(ctx context.Context, ip string, limit int, window time.Duration) (int64, bool, error) {
+	key := "ratelimit:" + ip
+	
+	// Increment the counter
+	count, err := r.Client.Incr(ctx, key).Result()
+	if err != nil {
+		return 0, false, err
+	}
+	
+	// Set expiration on first request
+	if count == 1 {
+		if err := r.Client.Expire(ctx, key, window).Err(); err != nil {
+			return count, false, err
+		}
+	}
+	
+	exceeded := count > int64(limit)
+	return count, exceeded, nil
+}

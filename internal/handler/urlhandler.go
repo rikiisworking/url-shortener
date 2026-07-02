@@ -1,26 +1,71 @@
 package handler
 
 import (
+	"time"
+
 	"gitgub.com/rikiisworking/url-shortener/internal/service"
+	"gitgub.com/rikiisworking/url-shortener/internal/storage"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/gofiber/fiber/v3"
 )
 
 type URLHandler struct {
-	service   *service.URLService
-	validator *validator.Validate
+	service      *service.URLService
+	validator    *validator.Validate
+	redisRepo    *storage.RedisRepo
+	rateLimitRPM int
 }
 
-func NewURLHandler(svc *service.URLService) *URLHandler {
+func NewURLHandler(svc *service.URLService, redisRepo *storage.RedisRepo, rateLimitRPM int) *URLHandler {
 	return &URLHandler{
-		service:   svc,
-		validator: validator.New(),
+		service:      svc,
+		validator:    validator.New(),
+		redisRepo:    redisRepo,
+		rateLimitRPM: rateLimitRPM,
 	}
 }
 
 type ShortenRequest struct {
 	URL string `json:"url" validate:"required,url"`
+}
+
+// RateLimitMiddleware limits requests per IP address
+func (h *URLHandler) RateLimitMiddleware() fiber.Handler {
+	return func(c fiber.Ctx) error {
+		ip := c.IP()
+		
+		count, exceeded, err := h.redisRepo.CheckRateLimit(
+			c.Context(),
+			ip,
+			h.rateLimitRPM,
+			time.Minute,
+		)
+		
+		if err != nil {
+			// Log error but don't block request on Redis failure
+			return c.Next()
+		}
+		
+		// Set rate limit headers
+		c.Set("X-RateLimit-Limit", string(rune(h.rateLimitRPM)))
+		c.Set("X-RateLimit-Remaining", string(rune(max(0, int64(h.rateLimitRPM)-count))))
+		
+		if exceeded {
+			return c.Status(fiber.StatusTooManyRequests).JSON(fiber.Map{
+				"error": "Rate limit exceeded. Please try again later.",
+			})
+		}
+		
+		return c.Next()
+	}
+}
+
+func max(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func (h *URLHandler) Shorten(c fiber.Ctx) error {
