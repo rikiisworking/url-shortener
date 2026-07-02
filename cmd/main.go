@@ -43,7 +43,7 @@ func main() {
 	app.Get("/health", func(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "healthy"})
 	})
-	app.Post("/api/shorten", urlHandler.Shorten)
+	app.Post("/api/shorten", handler.ShortenRateLimit(redisRepo, cfg), urlHandler.Shorten)
 	app.Get("/:shortCode", urlHandler.Redirect)
 
 	log.Printf("Server starting on :%s", cfg.ServerPort)

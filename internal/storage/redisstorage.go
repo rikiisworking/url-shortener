@@ -8,6 +8,14 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
+var rateLimitScript = redis.NewScript(`
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return current
+`)
+
 type RedisRepo struct {
 	Client *redis.Client
 }
@@ -30,4 +38,8 @@ func (r *RedisRepo) Get(shortCode string) (string, error) {
 
 func (r *RedisRepo) IncrementClick(shortCode string) error {
 	return r.Client.Incr(context.Background(), shortCode+":clicks").Err()
+}
+
+func (r *RedisRepo) IncrementRateLimit(ctx context.Context, key string, window time.Duration) (int64, error) {
+	return rateLimitScript.Run(ctx, r.Client, []string{key}, int(window.Seconds())).Int64()
 }

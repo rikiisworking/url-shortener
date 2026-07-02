@@ -1,0 +1,13 @@
+---
+description: Clean layered architecture and performance goals for the URL shortener
+alwaysApply: true
+---
+
+- Strictly follow Handler → Service → Storage separation.
+- Use pgx directly for database access (no ORM like GORM).
+- Redis is used for caching (cache-first strategy for redirects) and will be used for rate limiting counters.
+- Short codes are generated with Base62 + collision retry logic in internal/util.
+- All new cross-cutting concerns (middleware, rate limiting, logging) should be implemented as Fiber middleware where appropriate.
+- When adding rate limiting or similar features, prefer Redis-based implementation and keep it in the handler layer unless business logic requires service layer.
+- Reference existing files (e.g. @internal/handler, @internal/storage) instead of duplicating code.
+- Keep code clean, performant, and production-oriented.
