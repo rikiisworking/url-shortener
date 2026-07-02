@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/rikiisworking/url-shortener/internal/config"
-	"github.com/rikiisworking/url-shortener/internal/storage"
+	"gitgub.com/rikiisworking/url-shortener/internal/config"
+	"gitgub.com/rikiisworking/url-shortener/internal/storage"
 )
 
 func TestRateLimitMiddleware(t *testing.T) {
