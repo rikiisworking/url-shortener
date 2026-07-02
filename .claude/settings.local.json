@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go env *)",
+      "Read(///wsl.localhost/Ubuntu/home/nick/dev/**)",
+      "Bash(go build *)",
+      "Bash(echo \"BUILD_EXIT=$?\")",
+      "Bash(wsl.exe -d Ubuntu -- bash -lc 'cd ~/dev/url-shortener && which go && go version && go build ./... && echo BUILD_OK')",
+      "Bash(wsl.exe *)"
+    ]
+  }
+}

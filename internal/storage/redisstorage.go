@@ -31,3 +31,19 @@ func (r *RedisRepo) Get(shortCode string) (string, error) {
 func (r *RedisRepo) IncrementClick(shortCode string) error {
 	return r.Client.Incr(context.Background(), shortCode+":clicks").Err()
 }
+
+// IncrementRate increments the counter at key and returns the new count. On the
+// first increment of a window it sets the key's expiry, giving a fixed-window
+// rate limit that resets after `window`.
+func (r *RedisRepo) IncrementRate(ctx context.Context, key string, window time.Duration) (int64, error) {
+	count, err := r.Client.Incr(ctx, key).Result()
+	if err != nil {
+		return 0, err
+	}
+	if count == 1 {
+		if err := r.Client.Expire(ctx, key, window).Err(); err != nil {
+			return count, err
+		}
+	}
+	return count, nil
+}

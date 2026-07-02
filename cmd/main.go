@@ -5,6 +5,7 @@ import (
 
 	"gitgub.com/rikiisworking/url-shortener/internal/config"
 	"gitgub.com/rikiisworking/url-shortener/internal/handler"
+	"gitgub.com/rikiisworking/url-shortener/internal/middleware"
 	"gitgub.com/rikiisworking/url-shortener/internal/service"
 	"gitgub.com/rikiisworking/url-shortener/internal/storage"
 
@@ -29,6 +30,8 @@ func main() {
 	urlService := service.NewURLService(postgresRepo, redisRepo, cfg.ShortCodeLength)
 	urlHandler := handler.NewURLHandler(urlService)
 
+	rateLimitService := service.NewRateLimitService(redisRepo, cfg.RateLimitMax, cfg.RateLimitWindow)
+
 	app := fiber.New(fiber.Config{
 		AppName: "URL Shortener - Go Fiber + pgx",
 	})
@@ -43,7 +46,7 @@ func main() {
 	app.Get("/health", func(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "healthy"})
 	})
-	app.Post("/api/shorten", urlHandler.Shorten)
+	app.Post("/api/shorten", middleware.RateLimit(rateLimitService), urlHandler.Shorten)
 	app.Get("/:shortCode", urlHandler.Redirect)
 
 	log.Printf("Server starting on :%s", cfg.ServerPort)
